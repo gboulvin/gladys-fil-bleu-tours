@@ -6,7 +6,7 @@ _Intégration Fil Bleu Tours pour Gladys Assistant._
 
 An external integration for [Gladys Assistant](https://gladysassistant.com), built with the official SDK [`@gladysassistant/integration-sdk`](https://github.com/GladysAssistant/integration-sdk-js) (`^0.16.1`), from the [official JavaScript template](https://github.com/GladysAssistant/integration-template-js).
 
-> Status: in development. Follow the progress in the [issues](https://github.com/gboulvin/gladys-fil-bleu-tours/issues).
+Shows the next trams and buses of the stops you follow (open data of the Syndicat des mobilités de Touraine, no API key): one device per stop, a `departure_imminent` scene trigger, a `get_next_departures` scene action and a dashboard widget. Cloud, France only.
 
 ## Install
 
