@@ -13,5 +13,16 @@ the notes of the version's GitHub Release.
 ### Added
 
 - First version of the Fil Bleu Tours integration, created from the Gladys JavaScript template.
+- One device per followed Fil Bleu stop (minutes to the next two departures, text of the next one), fed by the open data GTFS timetable and GTFS-realtime feed.
+- `departure_imminent` scene trigger, `get_next_departures` scene action, `next_departures` dashboard widget and a "Test the connection" button.
+- Manifest texts and user documentation in English, French, German and Spanish; cloud transport, France only (`countries: ["FR"]`).
+
+### Changed
+
+- The SDK `@gladysassistant/integration-sdk` is already at its latest version (0.16.1).
+
+### Removed
+
+- The template demo devices, weather provider, scene trigger, action and widget.
 
 [Unreleased]: https://github.com/gboulvin/gladys-fil-bleu-tours/commits/main

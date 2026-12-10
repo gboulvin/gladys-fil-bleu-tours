@@ -1,77 +1,64 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
 import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { buildDiscoveredDevices } from '../src/devices/index.js';
-import { simulateLanSession } from '../src/devices/plug.js';
-import { DEMO_STATUS_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
+import { createService } from '../src/service.js';
+import { NEXT_DEPARTURES_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
 import { normalizeConfig } from '../src/config.js';
+import { clock, encodeTripUpdates, fakeFetch } from './helpers.js';
 
 const gladys = createFakeGladys();
-const config = normalizeConfig();
-const demoStatus = WIDGETS[DEMO_STATUS_WIDGET];
+const widget = WIDGETS[NEXT_DEPARTURES_WIDGET];
 
-// What the SDK passes to onWidgetGet, plus the config index.js adds.
-const getContent = (cfg = config) =>
-  demoStatus.get(gladys, { settings: {}, language: 'en', units: 'metric', config: cfg });
+async function content(stops, feed) {
+  const config = normalizeConfig({ stops });
+  const dataDir = await mkdtemp(path.join(tmpdir(), 'filbleu-'));
+  const service = createService({ fetchFn: fakeFetch(feed ? { feed } : {}), dataDir, clock });
+  await service.configure(config);
+  return { service, config, result: await widget.get(gladys, { config, service, settings: {} }) };
+}
 
-test('the demo_status content is rendered exactly as sent', async () => {
-  // [] = nothing the core would drop, truncate or trim to the content budget.
-  assert.deepEqual(validateWidgetContent(await getContent()), []);
+test('the widget lists the departures with a minutes badge, exactly as sent', async () => {
+  const { result } = await content('Jean Jaurès');
+  assert.deepEqual(validateWidgetContent(result), []);
+  const list = result.components.find((c) => c.type === 'card-list');
+  assert.equal(list.items.length, 3);
+  assert.equal(list.items[0].title, 'Jean Jaurès · T → Vaucanson');
+  assert.deepEqual(list.items[0].badge, { text: '2 min', color: 'danger' });
+  assert.equal(list.items[1].badge.color, 'success', '7 min is beyond the warning threshold');
+  assert.equal(list.items[2].badge.color, 'success');
 });
 
-test('the degraded plug connection content is valid too', async () => {
-  simulateLanSession(false);
-  try {
-    const content = await getContent();
-    assert.deepEqual(validateWidgetContent(content), []);
-    const status = content.components.find((component) => component.type === 'status');
-    assert.ok(
-      status.items.some((item) => item.color === 'warning'),
-      'degraded shows a warning',
-    );
-  } finally {
-    simulateLanSession(true);
-  }
+test('several stops share the 8 rows of the list', async () => {
+  const { result } = await content('Jean Jaurès, Gare de Tours');
+  assert.deepEqual(validateWidgetContent(result), []);
 });
 
-test('the live tiles reference features the integration publishes', async () => {
-  const featureIds = new Set(
-    buildDiscoveredDevices(gladys, config).flatMap((device) =>
-      device.features.map((feature) => feature.external_id),
-    ),
-  );
-  const liveTiles = (await getContent()).components.filter((c) => c.device_feature);
-  assert.ok(liveTiles.length > 0, 'the template demonstrates a device-bound tile');
-  for (const tile of liveTiles) {
-    assert.ok(featureIds.has(tile.device_feature), `unknown feature ${tile.device_feature}`);
-  }
+test('the widget has an empty state, with no departure or no stop found', async () => {
+  const noDeparture = await content('Jean Jaurès', () => encodeTripUpdates([]));
+  assert.deepEqual(validateWidgetContent(noDeparture.result), []);
+  assert.equal(noDeparture.result.components[0].type, 'text');
+
+  const noStop = await content('Atlantis');
+  assert.deepEqual(validateWidgetContent(noStop.result), []);
+  assert.match(noStop.result.components[0].text.en, /No stop found/);
 });
 
-test('every button action of the content is handled and answers a short toast', async () => {
-  const buttons = (await getContent()).components.filter((c) => c.type === 'button' && c.action);
-  assert.ok(buttons.length > 0, 'the template demonstrates a widget action');
-  for (const { action } of buttons) {
-    const message = await demoStatus.action(gladys, {
-      actionKey: action.key,
-      params: action.params ?? {},
-      settings: {},
-      config,
-    });
-    assert.ok(message.en, 'the toast carries at least the mandatory `en` text');
-    assert.ok(message.en.length <= 200, 'toasts are capped at 200 characters');
-  }
-});
-
-test('an unknown widget action fails, so the user sees the error', async () => {
+test('the refresh button re-reads the feed, an unknown action fails', async () => {
+  const { service } = await content('Jean Jaurès');
+  const message = await widget.action(gladys, { actionKey: 'refresh', service });
+  assert.equal(message.en, 'Departures refreshed.');
   await assert.rejects(
-    demoStatus.action(gladys, { actionKey: 'unknown', params: {}, settings: {}, config }),
+    widget.action(gladys, { actionKey: 'nope', service }),
     /Unknown widget action/,
   );
 });
 
 test('refreshWidgets nudges every widget', () => {
-  const fresh = createFakeGladys();
-  refreshWidgets(fresh);
-  assert.deepEqual(fresh.fake.widgetRefreshes, Object.keys(WIDGETS));
+  const nudged = [];
+  refreshWidgets({ requestWidgetRefresh: (key) => nudged.push(key) });
+  assert.deepEqual(nudged, [NEXT_DEPARTURES_WIDGET]);
 });
