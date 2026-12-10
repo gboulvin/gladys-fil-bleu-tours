@@ -1,6 +1,6 @@
 {
   "name": "gladys-fil-bleu-tours",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Fil Bleu Tours integration for Gladys Assistant: next tram and bus departures in Tours.",
   "type": "module",

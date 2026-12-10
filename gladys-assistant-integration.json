@@ -8,8 +8,8 @@
     "de": "Nächste Straßenbahn- und Busabfahrten in Tours (Fil Bleu)",
     "es": "Próximas salidas de tranvía y autobús en Tours (Fil Bleu)"
   },
-  "version": "1.0.0",
-  "docker_image": "ghcr.io/gboulvin/gladys-fil-bleu-tours:1.0.0",
+  "version": "1.1.0",
+  "docker_image": "ghcr.io/gboulvin/gladys-fil-bleu-tours:1.1.0",
   "gladys_version": ">=5.3.0",
   "cover_image": "https://raw.githubusercontent.com/gboulvin/gladys-fil-bleu-tours/main/cover.png",
   "categories": ["services"],
